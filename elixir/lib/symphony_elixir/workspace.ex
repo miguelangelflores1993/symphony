@@ -458,12 +458,14 @@ defmodule SymphonyElixir.Workspace do
     end
   end
 
-  defp validate_workspace_path(workspace, nil) when is_binary(workspace) do
+  @doc false
+  @spec validate_workspace_path(Path.t(), worker_host()) :: :ok | {:error, term()}
+  def validate_workspace_path(workspace, nil) when is_binary(workspace) do
     validate_local_workspace_path(workspace, Config.local_workspace_root())
   end
 
-  defp validate_workspace_path(workspace, worker_host)
-       when is_binary(workspace) and is_binary(worker_host) do
+  def validate_workspace_path(workspace, worker_host)
+      when is_binary(workspace) and is_binary(worker_host) do
     cond do
       String.trim(workspace) == "" ->
         {:error, {:workspace_path_unreadable, workspace, :empty}}

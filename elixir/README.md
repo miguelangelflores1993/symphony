@@ -16,10 +16,10 @@ This directory contains the current Elixir/OTP implementation of Symphony, based
 1. Polls the configured tracker for candidate work (included adapters: Linear, GitHub Issues, Jira
    Cloud, Asana, and GitLab)
 2. Creates a workspace per issue
-3. Launches Codex in [App Server mode](https://developers.openai.com/codex/app-server/) inside the
-   workspace
-4. Sends a workflow prompt to Codex
-5. Keeps Codex working on the issue until the work is done
+3. Launches [Codex App Server](https://developers.openai.com/codex/app-server/) by default
+   or [Claude Code](#claude-code) inside the workspace
+4. Sends the workflow prompt to the agent
+5. Continues the session while the issue remains active, up to the turn limit
 
 During app-server sessions, the selected tracker adapter may advertise provider-native tools. The
 Linear serves `linear_graphql`, GitHub Issues serves `github_api`, Jira Cloud serves
@@ -34,6 +34,36 @@ If Codex reports that operator input, approval, or MCP elicitation is required, 
 issue claimed and exposes it as blocked in the runtime state, JSON API, and dashboard. Blocked
 entries are in memory only; restarting the orchestrator clears that blocked map, so any still-active
 tracker issue can become a dispatch candidate again after restart.
+
+## Claude Code
+
+Install the [Claude Code CLI](https://code.claude.com/docs/en/cli-reference) on the worker
+and confirm `claude auth status` under the account that runs Symphony. To use your Claude
+subscription, sign in through Claude Code and check for API key or provider overrides in
+the worker environment. Symphony uses the CLI's own authentication.
+
+Set these fields in your existing `WORKFLOW.md` front matter.
+
+```yaml
+agent:
+  backend: claude
+  model: sonnet
+```
+
+- The model is optional. Omit it to keep the CLI default. Omit `backend` or set it to
+  `codex` to run Codex. Changes apply to new sessions.
+- Use local workers with a recent CLI supporting `--permission-prompts none` (tested with
+  2.1.358). Each attempt uses one `claude -p` process. Turns share in-memory context.
+  A retry starts a new session in the issue workspace.
+- Run only in trusted workspaces. Claude uses `acceptEdits` and denies requests that would
+  prompt. A reported permission denial blocks the issue. Codex sandbox and approval
+  policies do not apply. Configure Claude's tool permissions before relying on shell commands.
+- The tracker still drives dispatch. Claude receives neither Codex's injected tracker tools
+  nor the configured tracker token environment variables. Provide an independently authorized
+  tracker integration for state changes, or move issues out of active states externally
+  to prevent repeated dispatch. Adjust any Codex-specific tool instructions in your prompt.
+- Both backends share `codex.turn_timeout_ms` and `codex.stall_timeout_ms`. The existing
+  dashboard token counters include Claude usage.
 
 ## How to use it
 
@@ -78,7 +108,7 @@ mise exec -- ./bin/symphony ./WORKFLOW.md
 
 Symphony ships self-contained executables built with
 [Burrito](https://github.com/burrito-elixir/burrito). They embed Erlang/OTP, Elixir, and Symphony,
-but still expect `codex`, `git`, and the selected tracker credentials on the target machine.
+but still expect the selected agent CLI, `git`, and the selected tracker credentials on the target machine.
 
 Supported release targets:
 
@@ -119,7 +149,7 @@ Optional flags:
 - `--port` also starts the Phoenix observability service (default: disabled)
 
 The `WORKFLOW.md` file uses YAML front matter for configuration, plus a Markdown body used as the
-Codex session prompt.
+agent session prompt.
 
 Minimal example:
 

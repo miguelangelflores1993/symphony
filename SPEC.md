@@ -445,6 +445,11 @@ Fields:
 
 Fields:
 
+- `backend` (Elixir extension, defaults to `codex`)
+  - `codex` uses the app-server protocol in Section 10. `claude` runs the local Claude Code CLI
+    over bidirectional streaming JSON. The backend stays fixed for the lifetime of a session.
+- `model` (optional Claude Code model name or alias)
+  - Omit to use the CLI default. Codex model selection stays in `codex.command`.
 - `max_concurrent_agents` (integer)
   - Default: `10`
   - Changes SHOULD be re-applied at runtime and affect subsequent dispatch decisions.
