@@ -92,7 +92,8 @@ defmodule SymphonyElixir.T3Code do
     }
 
     with {:ok, port} <- MCP.connect(secrets),
-         {:ok, %{"threadId" => id}} when is_binary(id) <- MCP.call(port, "t3_thread_launch", launch) do
+         {:ok, %{"threadId" => id}} when is_binary(id) <- MCP.call(port, "t3_thread_launch", launch),
+         true <- String.trim(id) != "" do
       {:ok, %{port: port, thread: id, run: nil, path: path, opts: opts}}
     else
       {:error, reason} -> {:stop, reason}
@@ -121,7 +122,8 @@ defmodule SymphonyElixir.T3Code do
          {:ok, ^path} <- PathSafety.canonicalize(path),
          true <- File.dir?(path),
          {:ok, %{"threadId" => ^id, "runId" => run, "delivery" => delivery}} when is_binary(run) and delivery in ["started", "queued"] <-
-           MCP.call(port, "t3_thread_send", message) do
+           MCP.call(port, "t3_thread_send", message),
+         true <- String.trim(run) != "" do
       {:reply, {:ok, id, run}, %{state | run: run}}
     else
       {:error, _} = error -> {:reply, error, state}
