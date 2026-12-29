@@ -184,6 +184,8 @@ defmodule SymphonyElixir.TestSupport do
         "agent:",
         "  backend: #{yaml_value(config[:agent_backend])}",
         "  model: #{yaml_value(config[:agent_model])}",
+        "  provider: #{yaml_value(config[:agent_provider])}",
+        "  project_id: #{yaml_value(config[:agent_project_id])}",
         "  max_concurrent_agents: #{yaml_value(max_concurrent_agents)}",
         "  max_turns: #{yaml_value(max_turns)}",
         "  max_retry_backoff_ms: #{yaml_value(max_retry_backoff_ms)}",

@@ -10,7 +10,8 @@ _In this [demo video](https://player.vimeo.com/video/1186371009?h=5626e4b899), S
 > [!WARNING]
 > Symphony is a low-key engineering preview for testing in trusted environments.
 
-The Elixir implementation also supports [local Claude Code sessions](elixir/README.md#claude-code).
+The Elixir implementation also supports [local Claude Code sessions](elixir/README.md#claude-code)
+and [T3 Code over MCP](elixir/README.md#t3-code-over-mcp) for per-workflow provider and model selection.
 Existing workflows continue to use Codex by default.
 
 ## Running Symphony

@@ -149,8 +149,10 @@ defmodule SymphonyElixir.Config.Schema do
 
     @primary_key false
     embedded_schema do
-      field(:backend, Ecto.Enum, values: [:codex, :claude], default: :codex)
+      field(:backend, Ecto.Enum, values: [:codex, :claude, :t3code], default: :codex)
       field(:model, :string)
+      field(:provider, :string)
+      field(:project_id, :string)
       field(:max_concurrent_agents, :integer, default: 10)
       field(:max_turns, :integer, default: 20)
       field(:max_retry_backoff_ms, :integer, default: 300_000)
@@ -162,16 +164,33 @@ defmodule SymphonyElixir.Config.Schema do
       schema
       |> cast(
         attrs,
-        [:backend, :model, :max_concurrent_agents, :max_turns, :max_retry_backoff_ms, :max_concurrent_agents_by_state],
+        [
+          :backend,
+          :model,
+          :provider,
+          :project_id,
+          :max_concurrent_agents,
+          :max_turns,
+          :max_retry_backoff_ms,
+          :max_concurrent_agents_by_state
+        ],
         empty_values: []
       )
       |> validate_required([:backend])
-      |> validate_format(:model, ~r/^[a-zA-Z0-9][a-zA-Z0-9._:\[\]-]*$/)
+      |> validate_backend()
       |> validate_number(:max_concurrent_agents, greater_than: 0)
       |> validate_number(:max_turns, greater_than: 0)
       |> validate_number(:max_retry_backoff_ms, greater_than: 0)
       |> update_change(:max_concurrent_agents_by_state, &Schema.normalize_state_limits/1)
       |> Schema.validate_state_limits(:max_concurrent_agents_by_state)
+    end
+
+    defp validate_backend(changeset) do
+      if get_field(changeset, :backend) == :t3code do
+        validate_required(changeset, [:provider, :model, :project_id])
+      else
+        validate_format(changeset, :model, ~r/^[a-zA-Z0-9][a-zA-Z0-9._:\[\]-]*$/)
+      end
     end
   end
 
@@ -313,8 +332,8 @@ defmodule SymphonyElixir.Config.Schema do
     |> changeset()
     |> apply_action(:validate)
     |> case do
-      {:ok, %{agent: %{backend: :claude}, worker: %{ssh_hosts: [_ | _]}}} ->
-        {:error, {:invalid_workflow_config, "agent.backend claude requires a local worker"}}
+      {:ok, %{agent: %{backend: backend}, worker: %{ssh_hosts: [_ | _]}}} when backend in [:claude, :t3code] ->
+        {:error, {:invalid_workflow_config, "agent.backend #{backend} requires a local worker"}}
 
       {:ok, settings} ->
         {:ok, finalize_settings(settings)}

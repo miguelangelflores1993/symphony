@@ -91,11 +91,20 @@ defmodule SymphonyElixir.AgentRunner do
 
   defp run_turns(workspace, issue, codex_update_recipient, opts, worker_host) do
     agent = Config.settings!().agent
-    backend = if agent.backend == :claude, do: SymphonyElixir.Claude, else: AppServer
+
+    backend =
+      case agent.backend do
+        :codex -> AppServer
+        :claude -> SymphonyElixir.Claude
+        :t3code -> SymphonyElixir.T3Code
+      end
+
     max_turns = Keyword.get(opts, :max_turns, agent.max_turns)
     fetcher = Keyword.get(opts, :issue_state_fetcher, &Tracker.fetch_issues_by_ids/1)
 
-    with {:ok, session} <- backend.start_session(workspace, worker_host: worker_host, model: agent.model) do
+    options = [worker_host: worker_host, model: agent.model, provider: agent.provider, project_id: agent.project_id]
+
+    with {:ok, session} <- backend.start_session(workspace, options) do
       try do
         do_run_turns({backend, session}, workspace, issue, codex_update_recipient, opts, fetcher, 1, max_turns)
       after

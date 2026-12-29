@@ -28,6 +28,8 @@ hooks:
   before_remove: |
     cd elixir && mise exec -- mix workspace.before_remove
 agent:
+  # For t3code, set project_id, provider and model from mix t3.list.
+  # Replace the clone hook with a Git worktree as shown in README.md.
   backend: codex
   max_concurrent_agents: 10
   max_turns: 20

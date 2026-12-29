@@ -17,7 +17,7 @@ This directory contains the current Elixir/OTP implementation of Symphony, based
    Cloud, Asana, and GitLab)
 2. Creates a workspace per issue
 3. Launches [Codex App Server](https://developers.openai.com/codex/app-server/) by default
-   or [Claude Code](#claude-code) inside the workspace
+   or uses [Claude Code](#claude-code) or [T3 Code over MCP](#t3-code-over-mcp) in the workspace
 4. Sends the workflow prompt to the agent
 5. Continues the session while the issue remains active, up to the turn limit
 
@@ -64,6 +64,58 @@ agent:
   to prevent repeated dispatch. Adjust any Codex-specific tool instructions in your prompt.
 - Both backends share `codex.turn_timeout_ms` and `codex.stall_timeout_ms`. The existing
   dashboard token counters include Claude usage.
+
+## T3 Code over MCP
+
+Run Symphony and T3 Code on the same machine. Open the repository as a T3 project
+and sign in to the desired provider in T3. Install the `t3` CLI and
+[`mcp-remote`](https://github.com/geelen/mcp-remote) on the worker's PATH
+(tested with `mcp-remote@0.20.0` and MCP 2025-06-18).
+
+1. From `elixir/`, run `mix t3.list`. The client uses `t3 mcp url` and the proxy handles
+   OAuth. Approve **Supervised** access in the browser. Read-only access cannot start
+   turns. No T3 token belongs in the workflow.
+2. The command lists project IDs and titles followed by provider instance IDs and
+   model IDs. Use `mix t3.list sonnet` to search a larger model catalog. Listing a model
+   does not confirm quota, billing or authentication with its provider.
+3. Set the three identifiers in your workflow and replace any clone hook. T3 requires
+   an existing Git worktree of the **same registered repository**. Use a fresh workspace
+   root when switching from standalone clones. Adapt the repository path and base ref.
+
+```yaml
+workspace:
+  root: ~/code/t3-workspaces
+hooks:
+  after_create: |
+    git -C /absolute/path/to/project worktree add --detach "$PWD" HEAD
+  before_remove: |
+    git -C /absolute/path/to/project worktree remove "$PWD"
+agent:
+  backend: t3code
+  project_id: "copy-the-project-id-from-mix-t3.list"
+  provider: codex
+  model: gpt-6.3-astra
+  max_concurrent_agents: 1
+```
+
+To use Claude through T3, keep `backend: t3code` and set both `provider: claudeAgent`
+and a model returned for that instance. T3 uses its own credentials and limits.
+There is no automatic provider switch. Direct Codex and Claude remain available.
+
+Each worker attempt creates a supervised thread without a prompt. Before each turn,
+Symphony checks the project, worktree, provider, model, access mode and idle state.
+It sends one message and waits for that run, including delegated work. Handle approvals
+in T3. The thread stays in T3 after completion. A new attempt starts a new thread.
+Symphony requests interruption of the outstanding run when its worker stops. A lost
+connection can prevent cancellation. An uncertain send or wait blocks the issue for
+operator input. Check T3 before restarting it.
+
+For T3, `codex.turn_timeout_ms` bounds the whole wait, including approvals.
+Successful wait polls count as activity for the stall timer. SSH, Codex sandbox
+settings, injected tracker tools and token accounting do not apply. Give the T3
+provider independent tracker access if the prompt asks it to update issues.
+Use trusted repositories and workflows. A linked worktree shares its Git repository
+with the project. The example starts detached, so create a branch before publishing.
 
 ## How to use it
 
