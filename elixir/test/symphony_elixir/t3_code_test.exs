@@ -95,6 +95,26 @@ defmodule SymphonyElixir.T3CodeTest do
     refute Enum.any?(calls(root), &(&1["name"] == "t3_thread_send"))
   end
 
+  for kind <- ~w(empty whitespace) do
+    test "rejects #{kind} thread IDs before reading or sending", %{root: root, dir: dir} do
+      scenario(root, unquote(kind <> "_thread"))
+      assert {:error, :invalid_t3_thread} = T3Code.start_session(dir, @opts)
+      assert Enum.map(calls(root), & &1["name"]) == ~w(t3_thread_launch)
+    end
+
+    test "requires input for #{kind} run IDs without waiting or interrupting", %{root: root, dir: dir} do
+      scenario(root, unquote(kind <> "_run"))
+      assert {:ok, session} = T3Code.start_session(dir, @opts)
+      result = T3Code.run_turn(session, "test", @issue, on_message: &send(self(), &1))
+      T3Code.stop_session(session)
+
+      assert {:error, :unexpected_t3_thread} = result
+      assert_receive %{event: :turn_input_required}
+      refute_received %{event: :session_started}
+      assert Enum.map(calls(root), & &1["name"]) == ~w(t3_thread_launch t3_thread_read t3_thread_send)
+    end
+  end
+
   test "fails closed on ambiguous launch and failed turns", %{root: root, dir: dir} do
     scenario(root, "invalid_launch")
     assert {:error, :invalid_t3_thread} = T3Code.start_session(dir, @opts)
@@ -213,7 +233,8 @@ defmodule SymphonyElixir.T3CodeTest do
         data = {}
         if tool == 't3_thread_launch':
             path = a['workspaceStrategy']['worktreePath']
-            if mode != 'invalid_launch': data = dict(threadId='thread')
+            if mode != 'invalid_launch':
+                data = dict(threadId={'empty_thread': '', 'whitespace_thread': ' \t\n'}.get(mode, 'thread'))
         elif mode == 'denied':
             write(id=i, result=dict(isError=True,content=[dict(text='private failure')]))
             continue
@@ -228,7 +249,8 @@ defmodule SymphonyElixir.T3CodeTest do
                 worktreePath=None if mode=='root' else path))
         elif tool == 't3_thread_send':
             run += 1
-            data = dict(threadId='thread',runId=str(run),delivery='started')
+            run_id = {'empty_run': '', 'whitespace_run': ' \t\n'}.get(mode, str(run))
+            data = dict(threadId='thread',runId=run_id,delivery='started')
         elif tool == 't3_thread_wait':
             assert a['runId'] == str(run)
             waits += 1
