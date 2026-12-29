@@ -23,10 +23,17 @@ defmodule Mix.Tasks.T3.List do
           list_projects(port, %{})
           query = if args == [], do: %{}, else: %{search: Enum.join(args, " ")}
 
-          for provider <- fetch(port, "orchestrator_capabilities", query)["providers"],
-              model <- provider["models"] do
-            Mix.shell().info("#{provider["providerInstanceId"]}  #{model["id"]}")
+          results =
+            for provider <- fetch(port, "orchestrator_capabilities", query)["providers"],
+                model <- provider["models"] do
+              Mix.shell().info("#{provider["providerInstanceId"]}  #{model["id"]}")
+            end
+
+          if results == [] and query[:search] not in [nil, ""] do
+            Mix.shell().info("No models matched your search.")
           end
+
+          results
         after
           MCP.close(port)
         end
