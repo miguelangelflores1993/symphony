@@ -54,7 +54,7 @@ defmodule Mix.Tasks.PrBody.Check do
   end
 
   defp read_template_candidate(path) do
-    case File.read(path) do
+    case read_file(path) do
       {:ok, content} -> {:ok, path, content}
       {:error, _reason} -> nil
     end
@@ -69,7 +69,7 @@ defmodule Mix.Tasks.PrBody.Check do
 
   defp read_file(path) do
     case File.read(path) do
-      {:ok, content} -> {:ok, content}
+      {:ok, content} -> {:ok, String.replace(content, "\r\n", "\n")}
       {:error, reason} -> {:error, "Unable to read #{path}: #{inspect(reason)}"}
     end
   end

@@ -316,6 +316,49 @@ defmodule Mix.Tasks.PrBody.CheckTest do
     end)
   end
 
+  test "accepts valid bodies with matching or mixed LF and CRLF line endings" do
+    in_temp_repo(fn ->
+      for template_eol <- ["\n", "\r\n"], body_eol <- ["\n", "\r\n"] do
+        write_template!(String.replace(@template, "\n", template_eol))
+        File.write!("body.md", String.replace(@valid_body, "\n", body_eol))
+
+        assert capture_io(fn -> Check.run(["--file", "body.md"]) end) =~ "PR body format OK"
+      end
+    end)
+  end
+
+  test "reports the same section errors with matching or mixed LF and CRLF line endings" do
+    cases = [
+      {"Context text.", "", "Section cannot be empty: #### Context"},
+      {"- First change.", "First change.", "Section must include at least one bullet item: #### Summary"},
+      {"- [x] Ran targeted checks.", "- Ran targeted checks.", "Section must include at least one checkbox item: #### Test Plan"}
+    ]
+
+    in_temp_repo(fn ->
+      for {original, replacement, diagnostic} <- cases do
+        body = String.replace(@valid_body, original, replacement)
+        expected = section_error(@template, body)
+        assert expected =~ diagnostic
+
+        for {template_eol, body_eol} <- [{"\n", "\r\n"}, {"\r\n", "\n"}, {"\r\n", "\r\n"}] do
+          template = String.replace(@template, "\n", template_eol)
+          assert section_error(template, String.replace(body, "\n", body_eol)) == expected
+        end
+      end
+    end)
+  end
+
+  defp section_error(template, body) do
+    write_template!(template)
+    File.write!("body.md", body)
+
+    capture_io(:stderr, fn ->
+      assert_raise Mix.Error, ~r/PR body format invalid/, fn ->
+        Check.run(["--file", "body.md"])
+      end
+    end)
+  end
+
   defp in_temp_repo(fun) do
     unique = System.unique_integer([:positive, :monotonic])
     root = Path.join(System.tmp_dir!(), "validate-pr-body-task-test-#{unique}")
