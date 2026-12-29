@@ -168,6 +168,17 @@ defmodule SymphonyElixir.T3CodeTest do
     assert {:error, :t3_server_unavailable} = MCP.connect([])
   end
 
+  test "discovery reports no matches only for a non-empty search across all providers", %{root: root} do
+    list = fn args -> ExUnit.CaptureIO.capture_io(fn -> Mix.Tasks.T3.List.run(args) end) end
+    scenario(root, "no_models")
+    assert list.(["missing"]) == "project  Example\nNo models matched your search.\n"
+    assert list.([]) == "project  Example\n"
+    assert list.([""]) == "project  Example\n"
+
+    scenario(root, "later_match")
+    assert list.(["vendor"]) == "project  Example\nopencode  vendor/model\n"
+  end
+
   test "MCP handles notifications, pings, text results, malformed responses and disconnects", %{root: root} do
     name = "TEST_TRACKER_TOKEN"
     old = System.get_env(name)
@@ -221,6 +232,9 @@ defmodule SymphonyElixir.T3CodeTest do
             data = dict(projects=[dict(id='project',title='Example')]) if a else dict(nextCursor=1,projects=[])
         elif tool == 'orchestrator_capabilities':
             data = dict(providers=[dict(providerInstanceId='opencode',models=[dict(id='vendor/model')])])
+            if mode == 'no_models': data['providers'][0]['models'] = []
+            if mode in ('no_models', 'later_match'):
+                data['providers'].insert(0, dict(providerInstanceId='empty', models=[]))
         elif tool == 't3_thread_read':
             data = dict(thread=dict(threadId='thread',projectId='project',model='vendor/model',
                 providerInstanceId='other' if mode=='provider' else 'opencode',
